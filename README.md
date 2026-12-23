@@ -8,7 +8,7 @@
 
 CLI и Windows GUI прошли совместную функциональную приёмку на LG OLED65B9PLA (webOS 4.10.2-31). Эти проверки относятся к более ранним сборкам и не являются приёмкой `v0.1.0-beta.2`: см. [результаты приёмки](docs/TV-ACCEPTANCE.md).
 
-Экспериментальная поставка для Windows amd64 — `v0.1.0-beta.2`. Она публикуется как GitHub pre-release и не помечается как `latest`. Это не стабильный релиз. Приложение прошло внутреннюю проверку безопасности; это не независимый аудит. Подробности: [docs/RELEASE-READINESS.md](docs/RELEASE-READINESS.md).
+Опубликован экспериментальный pre-release [VFF Smart TV Gateway v0.1.0-beta.2](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/v0.1.0-beta.2) для Windows amd64. Это не стабильный релиз и не `latest`. Приложение прошло внутреннюю проверку безопасности; это не независимый аудит. Подробности: [docs/RELEASE-READINESS.md](docs/RELEASE-READINESS.md).
 
 Для работы нужна действующая подписка VFF. Поддерживаются транспорты VLESS xHTTP и Hysteria2. macOS и Catalina пока не поддерживаются. Цифровой подписи Authenticode у Windows-бинарников нет. После выхода компьютера из сна шлюз при ошибке нужно запустить вручную; GUI перезапускать не требуется.
 
@@ -27,7 +27,14 @@ CLI и Windows GUI прошли совместную функциональну�
 ## Установка
 
 1. Скачайте ZIP `vff-smart-tv-gateway-v0.1.0-beta.2-windows-amd64.zip`, `SHA256SUMS` и `sbom.spdx.json` из [GitHub Release v0.1.0-beta.2](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/v0.1.0-beta.2) или соберите поставку скриптом ниже.
-2. Сверьте контрольную сумму ZIP со значением в `SHA256SUMS`. На Windows: `Get-FileHash -Algorithm SHA256 .\vff-smart-tv-gateway-v0.1.0-beta.2-windows-amd64.zip`. После распаковки сверьте внутренний `SHA256SUMS`.
+2. Сверьте контрольную сумму ZIP:
+
+```text
+d596f26e41df84543bde87f84cf7b474d4291267840520275d84ba67c736fb67  vff-smart-tv-gateway-v0.1.0-beta.2-windows-amd64.zip
+```
+
+   На Windows: `Get-FileHash -Algorithm SHA256 .\vff-smart-tv-gateway-v0.1.0-beta.2-windows-amd64.zip`.
+   После распаковки сверьте внутренний `SHA256SUMS`.
 3. Проверьте аттестацию GitHub. Это не Authenticode:
 
 ```bash

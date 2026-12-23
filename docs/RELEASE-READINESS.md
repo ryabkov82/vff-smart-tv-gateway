@@ -109,7 +109,7 @@ Xray пишет runtime-лог с уровнем warning во временный
 
 ## Публичная поставка
 
-Workflow `.github/workflows/release-candidate.yml` собирает пакет `v0.1.0-beta.2` из зафиксированного коммита репозитория [vpnforfriends/vff-smart-tv-gateway](https://github.com/vpnforfriends/vff-smart-tv-gateway). ZIP публикуется в [pre-release v0.1.0-beta.2](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/v0.1.0-beta.2).
+Workflow `.github/workflows/release-candidate.yml` собрал пакет `v0.1.0-beta.2` из коммита `d7a411529c6aa9a271065a2f76959f1e6d5ae514` в прогоне [51414849620](https://github.com/vpnforfriends/vff-smart-tv-gateway/actions/runs/51414849620). ZIP опубликован в [pre-release v0.1.0-beta.2](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/v0.1.0-beta.2). SHA-256 ZIP: `d596f26e41df84543bde87f84cf7b474d4291267840520275d84ba67c736fb67`.
 
 Артефакты:
 
@@ -161,10 +161,10 @@ gh attestation verify sbom.spdx.json --repo vpnforfriends/vff-smart-tv-gateway -
 - `gofmt` и `go test ./...` на Linux: успешно.
 - `go test ./cmd/gateway ./internal/...` на Windows: успешно, включая ACL, замену конфига и lifecycle с закреплённым Xray.
 - GUI на Windows в этом прогоне не пересобирался через локальный module proxy из-за ошибки проверки TLS; кросс-сборка `gateway-gui.exe` с Linux выполнена.
-- Живые Windows-проверки: ACL временного каталога, bind LAN, отказ чужому DNS, отказ SOCKS без пароля, остановка дочернего Xray, сохранение процесса Happ.
+- Живые Windows-проверки `v0.1.0-beta.2`: ACL временного каталога, bind LAN, отказ чужому DNS, отказ SOCKS без пароля, остановка дочернего Xray, сохранение процесса Happ. Это не приёмка на телевизоре.
 
 ## Приёмка
 
 Более ранние сборки прошли функциональную приёмку на LG OLED65B9PLA: YouTube через оба VPN-транспорта, обычные сайты, остановка и повторный запуск, интерфейс и иконка, обнаружение сбоя после сна и ручное восстановление без перезапуска GUI. Подробности: [TV-ACCEPTANCE.md](TV-ACCEPTANCE.md).
 
-`v0.1.0-beta.2` этой приёмкой не покрыт. Для него требуются отдельная сборка workflow, сверка `SHA256SUMS` и аттестация GitHub. Стабильный релиз не создавался.
+`v0.1.0-beta.2` этой приёмкой не покрыт. Для этой сборки выполнены сборка workflow, сверка `SHA256SUMS`, аттестация GitHub и регрессионные проверки Windows. Стабильный релиз не создавался.
