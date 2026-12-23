@@ -1,0 +1,48 @@
+VFF Smart TV Gateway
+Copyright 2026 VFF Smart TV Gateway contributors
+
+This product includes software developed by third parties.
+
+Xray-core
+  License: Mozilla Public License 2.0
+  Source: https://github.com/XTLS/Xray-core
+  The Windows package redistributes an unmodified official Xray-core binary.
+  MPL-2.0 text: licenses/MPL-2.0.txt
+
+miekg/dns
+  License: BSD 3-Clause
+  Source: https://github.com/miekg/dns
+
+Wails
+  License: MIT
+  Source: https://github.com/wailsapp/wails
+  Used by the Windows GUI binary gateway-gui.exe.
+  MIT text: licenses/MIT-Wails.txt
+
+go-ole
+  License: MIT
+  Source: https://github.com/go-ole/go-ole
+  MIT text: licenses/MIT-go-ole.txt
+
+coder/websocket
+  License: ISC
+  Source: https://github.com/coder/websocket
+  ISC text: licenses/ISC-coder-websocket.txt
+
+golang.org/x/sys
+  License: BSD 3-Clause
+  Source: https://pkg.go.dev/golang.org/x/sys
+  BSD text: licenses/BSD-3-Clause-golang-x-sys.txt
+
+Go standard library
+  License: BSD 3-Clause
+  Source: https://go.dev
+  BSD text: licenses/BSD-3-Clause-Go.txt
+
+Mozilla CA certificate bundle
+  License: Mozilla Public License 2.0
+  Source: https://curl.se/docs/caextract.html
+  Used to verify subscription and diagnostic TLS when the platform store is insufficient.
+
+Hysteria is not bundled in the Windows MVP. If a later Catalina build ships
+Hysteria Core, its MIT license and notices must be included.

@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: "1.27.5"
+      - name: Format
+        run: test -z "$(gofmt -l cmd internal)"
+      - name: Test
+        env:
+          GOTOOLCHAIN: local
+        run: go test ./...
+      - name: Build Windows amd64
+        env:
+          GOTOOLCHAIN: local
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          go build -trimpath -o dist/gateway.exe ./cmd/gateway
+          go build -tags production -trimpath -ldflags "-H windowsgui" -o dist/gateway-gui.exe ./cmd/gui
+          sha256sum dist/gateway.exe dist/gateway-gui.exe | tee dist/windows.sha256
+      - name: Build Linux amd64
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+        run: |
+          go build -trimpath -o dist/gateway ./cmd/gateway
+          sha256sum dist/gateway
+      - name: Vulnerability check
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
+          GOOS=windows GOARCH=amd64 "$(go env GOPATH)/bin/govulncheck" ./cmd/gui ./internal/app

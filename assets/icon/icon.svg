@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VFF Smart TV Gateway">
+  <rect width="64" height="64" fill="#12664F"/>
+  <rect x="6" y="10" width="52" height="36" rx="3" fill="#F7F4EE"/>
+  <rect x="10" y="14" width="44" height="28" fill="#0C4A3A"/>
+  <rect x="28" y="46" width="8" height="5" fill="#F7F4EE"/>
+  <rect x="18" y="51" width="28" height="5" rx="1" fill="#F7F4EE"/>
+  <path fill="#F7F4EE" d="M32 18.5 43.5 22.6v8.1c0 6.6-4.8 11.2-11.5 13.4C25.3 41.9 20.5 37.3 20.5 30.7v-8.1L32 18.5z"/>
+  <path fill="#12664F" d="M32 21.8 40.4 24.8v6.2c0 4.7-3.4 8-8.4 9.7-5-1.7-8.4-5-8.4-9.7v-6.2L32 21.8z"/>
+</svg>

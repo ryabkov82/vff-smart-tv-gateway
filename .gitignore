@@ -1,0 +1,37 @@
+# Build artifacts
+/bin/
+/dist/
+/build/
+*.zip
+*.exe
+*.test
+*.prof
+/xray
+/xray.exe
+/core/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+/config.local.*
+/secrets/
+/runtime/
+/logs/
+*.log
+*.key
+*.pem
+!internal/tlsroots/cacert.pem
+*.p12
+*.pfx
+/subscription.local.*
+/subscriptions/
+/hwid
+*.secret
+/gateway.local.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

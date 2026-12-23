@@ -1,0 +1,83 @@
+[
+  {
+    "remarks": "Demo xHTTP",
+    "inbounds": [{"listen": "127.0.0.1", "port": 1080, "protocol": "socks"}],
+    "dns": {"servers": ["1.1.1.1"]},
+    "routing": {"domainStrategy": "AsIs", "rules": []},
+    "outbounds": [
+      {
+        "tag": "proxy",
+        "protocol": "vless",
+        "settings": {
+          "vnext": [
+            {
+              "address": "edge.example.test",
+              "port": 443,
+              "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none", "flow": ""}]
+            }
+          ]
+        },
+        "streamSettings": {
+          "network": "xhttp",
+          "security": "tls",
+          "tlsSettings": {
+            "serverName": "edge.example.test",
+            "fingerprint": "firefox",
+            "enableSessionResumption": false
+          },
+          "xhttpSettings": {"path": "/sync", "mode": "auto", "host": "edge.example.test"}
+        }
+      },
+      {"protocol": "freedom", "tag": "direct"},
+      {"protocol": "blackhole", "tag": "block"}
+    ]
+  },
+  {
+    "remarks": "Demo HY2",
+    "inbounds": [{"listen": "127.0.0.1", "port": 1080, "protocol": "socks"}],
+    "outbounds": [
+      {
+        "tag": "proxy",
+        "protocol": "hysteria",
+        "settings": {"address": "hy2.example.test", "port": 9443, "version": 2},
+        "streamSettings": {
+          "network": "hysteria",
+          "security": "tls",
+          "hysteriaSettings": {"version": 2, "auth": "00000000-0000-4000-8000-000000000002"},
+          "tlsSettings": {
+            "serverName": "hy2.example.test",
+            "fingerprint": "qq",
+            "alpn": ["h3"]
+          }
+        }
+      },
+      {"protocol": "freedom", "tag": "direct"}
+    ]
+  },
+  {
+    "remarks": "Demo REALITY",
+    "outbounds": [
+      {
+        "protocol": "vless",
+        "settings": {
+          "vnext": [
+            {
+              "address": "reality.example.test",
+              "port": 443,
+              "users": [{"id": "00000000-0000-4000-8000-000000000003", "encryption": "none", "flow": "xtls-rprx-vision"}]
+            }
+          ]
+        },
+        "streamSettings": {
+          "network": "tcp",
+          "security": "reality",
+          "realitySettings": {"serverName": "www.example.test", "fingerprint": "firefox", "publicKey": "demo", "shortId": "abcd"}
+        }
+      }
+    ]
+  },
+  {
+    "remarks": "App not supported",
+    "outbounds": [{"protocol": "freedom", "tag": "direct"}]
+  }
+]

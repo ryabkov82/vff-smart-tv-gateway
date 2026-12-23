@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+  <title>VFF Smart TV Gateway</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>VFF Smart TV Gateway</h1>
+      <p id="status-line" class="status stopped">Остановлен</p>
+    </header>
+
+    <section id="setup" hidden>
+      <h2 id="setup-title">Первоначальная настройка</h2>
+      <h3>Сетевые параметры</h3>
+      <label>LAN-интерфейс
+        <select id="iface"></select>
+      </label>
+      <label>IP-адрес шлюза
+        <input id="lan-ip" autocomplete="off">
+      </label>
+      <label>Штатный DNS
+        <input id="upstream-dns" autocomplete="off">
+      </label>
+      <label>IP-адреса телевизоров
+        <input id="tv-ips" placeholder="192.168.0.20, 192.168.0.21" autocomplete="off">
+      </label>
+      <p class="hint">Доступ получат только указанные адреса. Подсеть целиком не открывается.</p>
+      <p class="hint">IP-адрес телевизора можно найти в настройках его сетевого подключения. Рекомендуется закрепить этот адрес в настройках DHCP роутера.</p>
+
+      <div id="first-sub">
+        <h3>Подписка VFF</h3>
+        <label>HTTPS URL подписки VFF
+          <input id="sub-url" type="password" autocomplete="off">
+        </label>
+        <p class="hint">После импорта URL больше не отображается. Профиль маршрутизации: YouTube.</p>
+      </div>
+
+      <div id="later-sub" hidden>
+        <h3>Подписка VFF</h3>
+        <p id="sub-state" class="meta">Не импортирована</p>
+        <div class="row">
+          <button id="refresh-sub" type="button">Обновить подписку</button>
+          <button id="replace-sub" type="button" class="secondary">Заменить подписку</button>
+        </div>
+        <div id="replace-box" hidden>
+          <label>Новый HTTPS URL подписки VFF
+            <input id="replace-url" type="password" autocomplete="off">
+          </label>
+          <button id="confirm-replace" type="button">Импортировать новую подписку</button>
+        </div>
+        <p class="hint">Сохранённый URL не отображается. При ошибке обновления остаётся предыдущий рабочий кэш профилей.</p>
+      </div>
+
+      <div class="row">
+        <button id="save-setup" type="button">Сохранить</button>
+        <button id="cancel-setup" type="button" class="secondary" hidden>Отмена</button>
+      </div>
+    </section>
+
+    <section id="main" hidden>
+      <label>VPN-сервер
+        <select id="server"></select>
+      </label>
+      <p id="transport" class="meta"></p>
+      <div class="row">
+        <button id="start" type="button">Запустить</button>
+        <button id="stop" type="button">Остановить</button>
+      </div>
+      <div class="dns-box">
+        <div>
+          <div class="label">DNS для телевизора</div>
+          <div id="dns-ip" class="dns-ip">—</div>
+        </div>
+        <button id="copy-dns" type="button">Копировать</button>
+      </div>
+      <p class="meta">Телевизоры: <span id="tv-list">—</span></p>
+      <p class="meta">Штатный DNS: <span id="upstream-view">—</span></p>
+      <p id="warn" class="warn">После остановки верните штатный DNS телевизора.</p>
+      <button id="open-setup" type="button" class="link">Изменить настройки</button>
+    </section>
+
+    <p id="error" class="error" hidden></p>
+    <p id="info" class="info" hidden></p>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
