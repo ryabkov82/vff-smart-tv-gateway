@@ -57,3 +57,11 @@
 - [x] Функциональная проверка `v0.1.0-beta.2` на LG OLED65B9PLA: Windows GUI, Germany S14-04, Hysteria2, YouTube 4K HDR 60 FPS в наблюдавшемся интервале. См. [docs/TV-ACCEPTANCE.md](docs/TV-ACCEPTANCE.md). Повторная приёмка VLESS xHTTP для этой сборки не выполнялась.
 
 Production не изменяется в рамках MVP.
+
+## Эксперимент iOS
+
+Это отдельный лабораторный этап. Он не меняет Windows-приложение, релизы и Production и не заявляет поддержку iOS.
+
+- [x] Компонентная проверка a-Shell mini на iPhone 14 Pro / iOS 27.0.1: bind UDP/TCP 53 и TCP 443, входящий TCP из LAN, двусторонний UDP 53, HTTPS через локальный SOCKS5 Happ с проверкой TLS.
+- [x] Экспериментальный Python-прототип без внешних зависимостей: [experiments/ios](experiments/ios/README.md).
+- [ ] Живые проверки прототипа с Windows, затем с LG. До этих проверок поддержка iOS не заявляется.
