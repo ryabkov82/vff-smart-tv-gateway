@@ -34,3 +34,19 @@ func TestAllowIP(t *testing.T) {
 		t.Fatal("foreign IP must be denied")
 	}
 }
+
+func TestAllowSourcePrefix(t *testing.T) {
+	_, lan, err := net.ParseCIDR("192.168.0.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !AllowSource(nil, []*net.IPNet{lan}, net.ParseIP("192.168.0.88")) {
+		t.Fatal("LAN source must be allowed")
+	}
+	if AllowSource(nil, []*net.IPNet{lan}, net.ParseIP("192.168.1.88")) {
+		t.Fatal("source outside the Wi-Fi prefix must be denied")
+	}
+	if AllowSource(nil, nil, net.ParseIP("192.168.0.88")) {
+		t.Fatal("empty allow lists must deny")
+	}
+}

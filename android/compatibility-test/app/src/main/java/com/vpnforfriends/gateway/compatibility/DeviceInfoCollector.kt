@@ -46,24 +46,42 @@ object DeviceInfoCollector {
         return System.getProperty("os.version").orUnavailable()
     }
 
-    private fun wifiState(context: Context): Pair<Boolean, List<String>> {
+    fun observeNetworks(context: Context): List<ObservedNetwork> {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return false to emptyList()
-        val addresses = linkedSetOf<String>()
-        var connected = false
+            ?: return emptyList()
+        val observed = mutableListOf<ObservedNetwork>()
         for (network in manager.allNetworks) {
             val capabilities = manager.getNetworkCapabilities(network) ?: continue
-            if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue
-            connected = true
-            val properties = manager.getLinkProperties(network) ?: continue
-            properties.linkAddresses
-                .map { it.address }
-                .filterIsInstance<Inet4Address>()
-                .filterNot { it.isLoopbackAddress }
-                .mapNotNull { it.hostAddress }
-                .forEach { addresses.add(it) }
+            val properties = manager.getLinkProperties(network)
+            val ipv4 = properties?.linkAddresses
+                ?.mapNotNull { link ->
+                    val address = link.address as? Inet4Address ?: return@mapNotNull null
+                    if (address.isLoopbackAddress) return@mapNotNull null
+                    val host = address.hostAddress ?: return@mapNotNull null
+                    ObservedIpv4(host, link.prefixLength)
+                }
+                .orEmpty()
+            val interfaceName = if (Build.VERSION.SDK_INT >= 29) {
+                properties?.interfaceName
+            } else {
+                null
+            }
+            observed.add(
+                ObservedNetwork(
+                    hasWifiTransport = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                    hasVpnTransport = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                    hasNotVpnCapability = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
+                    interfaceName = interfaceName,
+                    ipv4 = ipv4,
+                ),
+            )
         }
-        return connected to addresses.toList()
+        return observed
+    }
+
+    private fun wifiState(context: Context): Pair<Boolean, List<String>> {
+        val selected = WifiIpv4Selector.select(observeNetworks(context))
+        return selected.connected to selected.addresses
     }
 
     private fun String?.orUnavailable(): String = if (this.isNullOrBlank()) "Недоступно" else this

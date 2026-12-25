@@ -4,7 +4,7 @@
 
 | Компонент | Роль в Windows MVP | Лицензия | Pin |
 |---|---|---|---|
-| Xray-core | Управляемый дочерний процесс, VLESS xHTTP и Hysteria2 | MPL-2.0 | `v26.12.22`, официальный `Xray-windows-64.zip` |
+| Xray-core | Windows: управляемый дочерний процесс. Android: встроенное ядро через gomobile | MPL-2.0 | `v26.12.22`, commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349` |
 | github.com/miekg/dns | Разбор и ответы DNS | BSD-3-Clause | `v1.1.62` |
 | github.com/wailsapp/wails/v3 | Windows GUI | MIT | `v3.1.0` |
 | github.com/go-ole/go-ole | Windows COM для Wails | MIT | `v1.3.0` |

@@ -70,6 +70,23 @@ func AllowIP(allow []net.IP, src net.IP) bool {
 	return false
 }
 
+// AllowSource reports whether src is in the explicit IP list or in one of the
+// permitted local networks. Empty lists reject every source.
+func AllowSource(allow []net.IP, nets []*net.IPNet, src net.IP) bool {
+	if AllowIP(allow, src) {
+		return true
+	}
+	if src == nil {
+		return false
+	}
+	for _, n := range nets {
+		if n != nil && n.Contains(src) {
+			return true
+		}
+	}
+	return false
+}
+
 func ParseIPv4(s string) net.IP {
 	ip := net.ParseIP(strings.TrimSpace(s))
 	if ip == nil {

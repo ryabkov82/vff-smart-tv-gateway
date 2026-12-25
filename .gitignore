@@ -47,6 +47,16 @@ android/compatibility-test/app/build/
 android/compatibility-test/local.properties
 android/compatibility-test/.cxx/
 android/compatibility-test/captures/
+
+# Android Gateway
+android/gateway/.gradle/
+android/gateway/build/
+android/gateway/app/build/
+android/gateway/app/libs/*.aar
+android/gateway/app/libs/*.jar
+android/gateway/local.properties
+android/gateway/.cxx/
+android/gateway/captures/
 *.apk
 *.aab
 *.ap_

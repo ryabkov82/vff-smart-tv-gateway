@@ -7,6 +7,7 @@ Xray-core
   License: Mozilla Public License 2.0
   Source: https://github.com/XTLS/Xray-core
   The Windows package redistributes an unmodified official Xray-core binary.
+  The Android Gateway embeds unmodified Xray-core from the same v26.12.22 commit.
   MPL-2.0 text: licenses/MPL-2.0.txt
 
 miekg/dns

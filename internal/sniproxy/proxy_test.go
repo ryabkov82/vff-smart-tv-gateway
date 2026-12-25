@@ -80,6 +80,59 @@ func TestSelectedSNIForwardedAndForeignRejected(t *testing.T) {
 	}
 }
 
+func TestAllowNetsAcceptsLanSource(t *testing.T) {
+	hello := captureHello(t, "www.youtube.com")
+	got := make(chan struct{}, 1)
+	backend, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+	go func() {
+		c, err := backend.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		got <- struct{}{}
+		buf := make([]byte, 4096)
+		_, _ = c.Read(buf)
+	}()
+
+	_, lan, err := net.ParseCIDR("127.0.0.0/8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := freePort(t)
+	p := &Proxy{
+		ListenIP:  net.ParseIP("127.0.0.1"),
+		Port:      port,
+		AllowNets: []*net.IPNet{lan},
+		Matcher:   policy.New([]string{"youtube.com"}),
+		Dial: func(string, int) (net.Conn, error) {
+			return net.Dial("tcp", backend.Addr().String())
+		},
+		VPNReady: func() bool { return true },
+	}
+	if err := p.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer p.Stop()
+	c, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.Write(hello); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-got:
+	case <-time.After(2 * time.Second):
+		t.Fatal("LAN prefix source was not forwarded")
+	}
+}
+
 func TestRejectForeignSource(t *testing.T) {
 	port := freePort(t)
 	p := &Proxy{

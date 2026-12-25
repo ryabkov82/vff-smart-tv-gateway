@@ -48,3 +48,7 @@ GUI поставляет все ресурсы локально. Сторонн�
 - macOS GUI не входит в этот этап.
 
 Catalina остаётся в требованиях CLI, но legacy-ядра в этот MVP не входят. См. [ADR-0001](adr/0001-core-and-catalina.md).
+
+## Android Gateway
+
+Экспериментальный Android Gateway использует ту же доменную политику, разбор подписки, нормализацию outbound, SOCKS и SNI-прокси. VPN-ядро встраивается в процесс приложения через gomobile; дочерний `xray` на Android не запускается. Локальный DNS на устройстве не слушается: телевизор использует экспериментальный внешний DNS. Подробности: [ADR-0003](adr/0003-android-gateway.md) и [ANDROID-COMPATIBILITY.md](ANDROID-COMPATIBILITY.md).

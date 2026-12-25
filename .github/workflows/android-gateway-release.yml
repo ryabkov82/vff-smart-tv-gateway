@@ -1,0 +1,103 @@
+name: android-gateway-release
+
+on:
+  push:
+    tags:
+      - "android-gateway-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: "1.27.5"
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358"
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca
+          go install golang.org/x/mobile/cmd/gobind@v0.0.0-20261210021432-8278c22f72ca
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Unit tests and Go core
+        working-directory: android/gateway
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/28.2.13676358
+        run: |
+          chmod +x build-core.sh gradlew
+          ./build-core.sh
+          ./gradlew --no-daemon testDebugUnitTest
+      - name: Decode signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_COMPAT_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_COMPAT_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_COMPAT_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_COMPAT_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vff-android-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/vff-android-release.jks" >> "$GITHUB_ENV"
+      - name: Build signed APKs
+        working-directory: android/gateway
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_COMPAT_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_COMPAT_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_COMPAT_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Prepare delivery files
+        run: |
+          VERSION="${GITHUB_REF_NAME#android-gateway-v}"
+          mkdir -p "$RUNNER_TEMP/delivery"
+          ARM64="$(find android/gateway/app/build/outputs/apk/release -name '*arm64-v8a*release*.apk' | head -n1)"
+          X86="$(find android/gateway/app/build/outputs/apk/release -name '*x86_64*release*.apk' | head -n1)"
+          test -n "$ARM64"
+          cp "$ARM64" "$RUNNER_TEMP/delivery/vff-smart-tv-gateway-android-v${VERSION}-arm64.apk"
+          if [ -n "$X86" ]; then
+            cp "$X86" "$RUNNER_TEMP/delivery/vff-smart-tv-gateway-android-v${VERSION}-x86_64.apk"
+          fi
+          (cd "$RUNNER_TEMP/delivery" && sha256sum *.apk > SHA256SUMS)
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          "$SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs \
+            "$RUNNER_TEMP/delivery/vff-smart-tv-gateway-android-v${VERSION}-arm64.apk"
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/delivery
+        run: |
+          VERSION="${GITHUB_REF_NAME#android-gateway-v}"
+          cat > RELEASE_NOTES.txt <<EOF
+Экспериментальный Android Gateway. Это не готовый продукт для массового использования.
+
+Статус: готов к физической приёмке. Сквозная работоспособность Android Gateway на Smart TV пока не подтверждена.
+
+Возможности: импорт подписки VFF, выбор сервера, VLESS xHTTP и Hysteria2, локальный SNI-прокси TCP/443, Foreground Service.
+На телевизоре указывается экспериментальный внешний DNS. Root, Happ, Termux и изменение роутера не требуются.
+
+Установка: скачайте arm64 APK, сверьте SHA256SUMS и установите файл на совместимое устройство.
+Инструкция: https://github.com/${GITHUB_REPOSITORY}/blob/android-gateway-v${VERSION}/android/gateway/README.md
+
+Известные ограничения: физическая приёмка YouTube на Smart TV через Android ещё не выполнена; фоновая работа при выключенном экране подтверждается только физическим тестом; QUIC/UDP не проксируется.
+EOF
+          ASSETS=("vff-smart-tv-gateway-android-v${VERSION}-arm64.apk" SHA256SUMS)
+          if [ -f "vff-smart-tv-gateway-android-v${VERSION}-x86_64.apk" ]; then
+            ASSETS+=("vff-smart-tv-gateway-android-v${VERSION}-x86_64.apk")
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "VFF Smart TV Gateway Android v${VERSION}" \
+            --prerelease \
+            --notes-file RELEASE_NOTES.txt \
+            "${ASSETS[@]}"

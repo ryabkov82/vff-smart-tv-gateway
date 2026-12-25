@@ -108,6 +108,8 @@ func deviceOS() string {
 		return "Windows"
 	case "darwin":
 		return "macOS"
+	case "android":
+		return "Android"
 	default:
 		return runtime.GOOS
 	}

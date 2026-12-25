@@ -18,6 +18,7 @@ type Proxy struct {
 	ListenIP  net.IP
 	Port      int
 	Allow     []net.IP
+	AllowNets []*net.IPNet
 	Matcher   *policy.Matcher
 	Dial      DialFunc
 	VPNReady  func() bool
@@ -104,7 +105,7 @@ func (p *Proxy) handle(client net.Conn) {
 	defer p.untrack(client)
 	defer client.Close()
 	src := ipOf(client.RemoteAddr())
-	if !policy.AllowIP(p.Allow, src) {
+	if !policy.AllowSource(p.Allow, p.AllowNets, src) {
 		return
 	}
 	if p.conns.Add(1) > int32(p.MaxConns) {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VFF Smart TV Gateway</string>
+    <string name="dns_help">На Smart TV укажите внешний DNS-сервер. Для первой проверки используется экспериментальный DNS, а не постоянный облачный сервис VFF. После остановки шлюза верните штатный DNS телевизора.</string>
+    <string name="version_label">Версия приложения: %1$s</string>
+</resources>

@@ -55,7 +55,7 @@ YouTube на Smart TV через VPN на компьютере с Windows. На 
 
 macOS и Catalina пока не поддерживаются.
 
-Для проверки, может ли конкретный Android-телефон стать будущим шлюзом, есть отдельный диагностический APK: [VFF Gateway Compatibility Test](android/compatibility-test/README.md). Это не Android-версия Gateway и не замена Windows-приложению.
+Для проверки, может ли конкретный Android-телефон открыть TCP/443, есть диагностический APK: [VFF Gateway Compatibility Test](android/compatibility-test/README.md). Экспериментальный Android Gateway описан отдельно: [android/gateway](android/gateway/README.md). Это не замена Windows-приложению. Сквозная работа YouTube через Android на Smart TV пока не подтверждена.
 
 ## Краткая настройка
 
@@ -282,6 +282,8 @@ gateway.exe run
 - [Реализуемость ядер](docs/FEASIBILITY.md)
 - [PoC](docs/POC.md)
 - [Совместимость Android](docs/ANDROID-COMPATIBILITY.md)
+- [ADR: Android Gateway](docs/adr/0003-android-gateway.md)
+- [Android Gateway](android/gateway/README.md)
 - [SECURITY.md](SECURITY.md)
 - [Готовность beta](docs/RELEASE-READINESS.md)
 
