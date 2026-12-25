@@ -78,19 +78,19 @@ jobs:
         working-directory: ${{ runner.temp }}/delivery
         run: |
           VERSION="${GITHUB_REF_NAME#android-gateway-v}"
-          cat > RELEASE_NOTES.txt <<EOF
-Экспериментальный Android Gateway. Это не готовый продукт для массового использования.
-
-Статус: готов к физической приёмке. Сквозная работоспособность Android Gateway на Smart TV пока не подтверждена.
-
-Возможности: импорт подписки VFF, выбор сервера, VLESS xHTTP и Hysteria2, локальный SNI-прокси TCP/443, Foreground Service.
-На телевизоре указывается экспериментальный внешний DNS. Root, Happ, Termux и изменение роутера не требуются.
-
-Установка: скачайте arm64 APK, сверьте SHA256SUMS и установите файл на совместимое устройство.
-Инструкция: https://github.com/${GITHUB_REPOSITORY}/blob/android-gateway-v${VERSION}/android/gateway/README.md
-
-Известные ограничения: физическая приёмка YouTube на Smart TV через Android ещё не выполнена; фоновая работа при выключенном экране подтверждается только физическим тестом; QUIC/UDP не проксируется.
-EOF
+          {
+            echo "Экспериментальный Android Gateway. Это не готовый продукт для массового использования."
+            echo
+            echo "Статус: готов к физической приёмке. Сквозная работоспособность Android Gateway на Smart TV пока не подтверждена."
+            echo
+            echo "Возможности: импорт подписки VFF, выбор сервера, VLESS xHTTP и Hysteria2, локальный SNI-прокси TCP/443, Foreground Service."
+            echo "На телевизоре указывается экспериментальный внешний DNS. Root, Happ, Termux и изменение роутера не требуются."
+            echo
+            echo "Установка: скачайте arm64 APK, сверьте SHA256SUMS и установите файл на совместимое устройство."
+            echo "Инструкция: https://github.com/${GITHUB_REPOSITORY}/blob/android-gateway-v${VERSION}/android/gateway/README.md"
+            echo
+            echo "Известные ограничения: физическая приёмка YouTube на Smart TV через Android ещё не выполнена; фоновая работа при выключенном экране подтверждается только физическим тестом; QUIC/UDP не проксируется."
+          } > RELEASE_NOTES.txt
           ASSETS=("vff-smart-tv-gateway-android-v${VERSION}-arm64.apk" SHA256SUMS)
           if [ -f "vff-smart-tv-gateway-android-v${VERSION}-x86_64.apk" ]; then
             ASSETS+=("vff-smart-tv-gateway-android-v${VERSION}-x86_64.apk")
