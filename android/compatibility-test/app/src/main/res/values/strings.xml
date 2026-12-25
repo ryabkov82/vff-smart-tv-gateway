@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VFF Gateway Compatibility Test</string>
+    <string name="title">VFF Gateway Compatibility Test</string>
+    <string name="device_info_title">Информация об устройстве</string>
+    <string name="check_compatibility">Проверить совместимость</string>
+    <string name="repeat_check">Повторить проверку</string>
+    <string name="share_result">Поделиться результатом</string>
+    <string name="lan_test">Проверить доступность из локальной сети</string>
+    <string name="lan_stop">Остановить</string>
+    <string name="results_title">Результаты проверок портов</string>
+    <string name="overall_title">Итоговый статус</string>
+    <string name="status_idle">Проверка ещё не выполнялась</string>
+    <string name="status_running">Выполняется проверка…</string>
+    <string name="status_compatible">Предварительно совместимо</string>
+    <string name="status_incompatible">Не совместимо по TCP/443</string>
+    <string name="status_needs_review">Требуется дополнительная проверка</string>
+    <string name="unavailable">Недоступно</string>
+    <string name="wifi_yes">есть</string>
+    <string name="wifi_no">нет</string>
+    <string name="lan_need_wifi">Для LAN-проверки нужен локальный IPv4-адрес Wi-Fi.</string>
+    <string name="lan_need_443">LAN-проверка запускается только если TCP/443 удалось открыть.</string>
+    <string name="lan_running">Временный HTTP-сервер запущен. Откройте адрес с другого устройства в той же сети. Сервер остановится через 120 секунд.</string>
+    <string name="lan_note">Локальное подключение к собственному адресу не доказывает доступность порта с другого устройства.</string>
+    <string name="share_need_result">Сначала выполните проверку совместимости.</string>
+    <string name="disclaimer">Успешная диагностика портов не означает, что YouTube будет работать. Это проверка возможности открыть TCP/443 обычным приложением.</string>
+    <string name="version_label">Версия приложения: %1$s</string>
+</resources>

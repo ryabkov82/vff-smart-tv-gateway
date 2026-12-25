@@ -39,3 +39,17 @@ __pycache__/
 Thumbs.db
 .idea/
 .vscode/
+
+# Android compatibility test
+android/compatibility-test/.gradle/
+android/compatibility-test/build/
+android/compatibility-test/app/build/
+android/compatibility-test/local.properties
+android/compatibility-test/.cxx/
+android/compatibility-test/captures/
+*.apk
+*.aab
+*.ap_
+*.jks
+*.keystore
+keystore.properties
