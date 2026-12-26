@@ -24,7 +24,7 @@ Root, разблокировка загрузчика, Termux, Happ, ADB и из
 ## Установка
 
 1. Скачайте [`vff-smart-tv-gateway-android-v0.1.0-alpha.2-arm64.apk`](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/download/android-gateway-v0.1.0-alpha.2/vff-smart-tv-gateway-android-v0.1.0-alpha.2-arm64.apk) и [`SHA256SUMS`](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/download/android-gateway-v0.1.0-alpha.2/SHA256SUMS) со [страницы pre-release](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/android-gateway-v0.1.0-alpha.2).
-2. Сверьте SHA-256 с файлом `SHA256SUMS` релиза.
+2. Сверьте SHA-256: `b4749e917eb4c100b04ea9818c8cdcf4dc70219c8c0471a96b401ae08e4891d8`.
 3. Разрешите установку из этого источника, если Android запросит подтверждение.
 4. Установите APK. Обновление поверх `0.1.0-alpha.1` поддерживается.
 

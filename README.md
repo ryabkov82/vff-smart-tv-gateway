@@ -55,7 +55,7 @@ YouTube на Smart TV через VPN на компьютере с Windows. На 
 
 macOS и Catalina пока не поддерживаются.
 
-Для проверки, может ли конкретный Android-телефон открыть TCP/443, есть диагностический APK: [VFF Gateway Compatibility Test](android/compatibility-test/README.md). Экспериментальный Android Gateway: [pre-release android-gateway-v0.1.0-alpha.2](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/android-gateway-v0.1.0-alpha.2), APK `vff-smart-tv-gateway-android-v0.1.0-alpha.2-arm64.apk`. SHA-256 публикуется в `SHA256SUMS` релиза. Инструкция: [android/gateway](android/gateway/README.md). Это не замена Windows-приложению. Статус: готов к физической приёмке. Сквозная работоспособность Android Gateway на Smart TV пока не подтверждена.
+Для проверки, может ли конкретный Android-телефон открыть TCP/443, есть диагностический APK: [VFF Gateway Compatibility Test](android/compatibility-test/README.md). Экспериментальный Android Gateway: [pre-release android-gateway-v0.1.0-alpha.2](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/android-gateway-v0.1.0-alpha.2), APK `vff-smart-tv-gateway-android-v0.1.0-alpha.2-arm64.apk`, SHA-256 `b4749e917eb4c100b04ea9818c8cdcf4dc70219c8c0471a96b401ae08e4891d8`. Инструкция: [android/gateway](android/gateway/README.md). Это не замена Windows-приложению. Статус: готов к физической приёмке. Сквозная работоспособность Android Gateway на Smart TV пока не подтверждена.
 
 ## Краткая настройка
 
