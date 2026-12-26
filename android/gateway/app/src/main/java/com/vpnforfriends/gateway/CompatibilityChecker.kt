@@ -13,7 +13,19 @@ object CompatibilityChecker {
     private const val TIMEOUT_MS = 3000
     private val supportedAbis = setOf("arm64-v8a", "x86_64")
 
-    fun run(wifi: SelectedWifi): CompatibilityResult {
+    fun run(wifi: SelectedWifi, lanPermissionGranted: Boolean = true): CompatibilityResult {
+        if (LocalNetworkPermission.required() && !lanPermissionGranted) {
+            return CompatibilityResult(
+                abiSupported = true,
+                wifiConnected = wifi.connected,
+                wifiIpv4 = wifi.primaryAddress,
+                prefixLength = wifi.prefixLength,
+                tcp443 = CheckStatus.NOT_TESTED,
+                tcp443Summary = "ожидается разрешение на локальную сеть",
+                overall = "Нужна проверка",
+                details = "На Android 17 нужно разрешение на доступ к локальной сети. Отказ в этом разрешении не означает несовместимость TCP/443.",
+            )
+        }
         val abiOk = Build.SUPPORTED_ABIS.any { supportedAbis.contains(it) }
         if (!abiOk) {
             return CompatibilityResult(

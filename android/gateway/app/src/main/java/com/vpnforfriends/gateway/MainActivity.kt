@@ -4,10 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.widget.ArrayAdapter
@@ -35,31 +31,36 @@ class MainActivity : Activity() {
     private lateinit var serverSpinner: Spinner
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
+    private lateinit var importButton: Button
+    private lateinit var refreshButton: Button
+    private lateinit var deleteButton: Button
+    private lateinit var pasteButton: Button
 
     private var servers: List<ServerItem> = emptyList()
     private var lastCompat: CompatibilityResult? = null
     private var lastWifiIp: String? = null
-    private var callback: ConnectivityManager.NetworkCallback? = null
+    private var ignoreSpinner = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         bindViews()
         versionView.text = getString(R.string.version_label, appVersion())
-        requestNotificationPermission()
+        requestRuntimePermissions()
         executor.execute {
             runCatching { GatewayCore.init(this) }
             runOnUiThread { refreshAll() }
         }
-        findViewById<Button>(R.id.pasteButton).setOnClickListener { pasteUrl() }
-        findViewById<Button>(R.id.importButton).setOnClickListener { importSubscription() }
-        findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshSubscription() }
-        findViewById<Button>(R.id.deleteButton).setOnClickListener { deleteSubscription() }
+        pasteButton.setOnClickListener { pasteUrl() }
+        importButton.setOnClickListener { importSubscription() }
+        refreshButton.setOnClickListener { refreshSubscription() }
+        deleteButton.setOnClickListener { deleteSubscription() }
         findViewById<Button>(R.id.checkButton).setOnClickListener { runCompatibility() }
         startButton.setOnClickListener { startGateway() }
         stopButton.setOnClickListener { stopGateway() }
         serverSpinner.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (ignoreSpinner) return
                 val item = servers.getOrNull(position) ?: return
                 executor.execute {
                     runCatching { GatewayCore.select(item.index) }
@@ -68,11 +69,13 @@ class MainActivity : Activity() {
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         })
-        registerNetworkCallback()
     }
 
     override fun onResume() {
         super.onResume()
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            lastCompat = null
+        }
         refreshAll()
         statusView.post(statusPoll)
     }
@@ -83,12 +86,16 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        callback?.let {
-            val manager = getSystemService(ConnectivityManager::class.java)
-            runCatching { manager.unregisterNetworkCallback(it) }
-        }
         executor.shutdownNow()
         super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCAL_NETWORK) {
+            lastCompat = null
+            refreshAll()
+        }
     }
 
     private fun bindViews() {
@@ -107,12 +114,17 @@ class MainActivity : Activity() {
         serverSpinner = findViewById(R.id.serverSpinner)
         startButton = findViewById(R.id.startButton)
         stopButton = findViewById(R.id.stopButton)
+        importButton = findViewById(R.id.importButton)
+        refreshButton = findViewById(R.id.refreshButton)
+        deleteButton = findViewById(R.id.deleteButton)
+        pasteButton = findViewById(R.id.pasteButton)
     }
 
     private fun refreshAll() {
         executor.execute {
             val wifi = WifiCollector.select(this)
-            val compat = lastCompat ?: CompatibilityChecker.run(wifi)
+            val lanGranted = LocalNetworkPermission.granted(this)
+            val compat = lastCompat ?: CompatibilityChecker.run(wifi, lanGranted)
             lastCompat = compat
             runOnUiThread {
                 renderWifi(wifi)
@@ -132,20 +144,30 @@ class MainActivity : Activity() {
                     return@runOnUiThread
                 }
                 val running = snap.state == "running" && snap.coreRunning && snap.sniListening
-                statusView.text = "Состояние: ${GatewayService.stateLabel(if (snap.state == "running" && !running) "error" else snap.state)}"
+                val state = if (snap.state == "running" && !running) "error" else snap.state
+                statusView.text = GatewayUiPolicy.statusLine(state, snap.message)
                 subscriptionView.text = when (snap.subscriptionState) {
                     "imported" -> "Подписка: импортирована"
                     else -> "Подписка: не импортирована"
                 }
                 protocolView.text = "Протокол: ${snap.selectedTransport.ifBlank { "не выбран" }}"
-                coreView.text = "VPN-ядро: ${if (snap.coreRunning) "запущено" else "остановлено"}"
+                coreView.text = GatewayUiPolicy.vpnLine(snap.coreRunning, snap.vpnReady, snap.vpnMessage)
                 gatewayView.text = "Шлюз: ${GatewayService.stateLabel(snap.state)}"
                 if (dnsInput.text.isNullOrBlank() && snap.externalDns.isNotBlank()) {
                     dnsInput.setText(snap.externalDns)
                 }
                 diagnosticsView.text = buildDiagnostics(snap)
-                startButton.isEnabled = snap.state != "running" && snap.state != "starting"
-                stopButton.isEnabled = snap.state == "running" || snap.state == "starting" || snap.state == "error"
+                val lanGranted = LocalNetworkPermission.granted(this)
+                val tcpPass = lastCompat?.tcp443 == CheckStatus.PASS
+                startButton.isEnabled = GatewayUiPolicy.startEnabled(snap.state, lanGranted, tcpPass)
+                stopButton.isEnabled = GatewayUiPolicy.stopEnabled(snap.state)
+                val configEnabled = GatewayUiPolicy.configEnabled(snap.state)
+                importButton.isEnabled = configEnabled
+                refreshButton.isEnabled = configEnabled
+                deleteButton.isEnabled = configEnabled
+                pasteButton.isEnabled = configEnabled
+                urlInput.isEnabled = configEnabled
+                serverSpinner.isEnabled = configEnabled
             }
         }
     }
@@ -155,23 +177,30 @@ class MainActivity : Activity() {
             val list = runCatching { GatewayCore.servers() }.getOrDefault(emptyList())
             servers = list
             runOnUiThread {
+                ignoreSpinner = true
                 val labels = if (list.isEmpty()) listOf("Сервер не выбран") else list.map { "${it.name} · ${it.transport}" }
                 serverSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
                 val snap = runCatching { GatewayCore.snapshot() }.getOrNull()
                 val selected = list.indexOfFirst { it.index == snap?.selectedIndex }
                 if (selected >= 0) serverSpinner.setSelection(selected)
+                ignoreSpinner = false
             }
         }
     }
 
     private fun runCompatibility() {
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            requestLocalNetworkPermission()
+            return
+        }
         executor.execute {
             val wifi = WifiCollector.select(this)
-            val compat = CompatibilityChecker.run(wifi)
+            val compat = CompatibilityChecker.run(wifi, LocalNetworkPermission.granted(this))
             lastCompat = compat
             runOnUiThread {
                 renderWifi(wifi)
                 renderCompat(compat)
+                refreshStatus()
             }
         }
     }
@@ -240,6 +269,11 @@ class MainActivity : Activity() {
     }
 
     private fun startGateway() {
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            Toast.makeText(this, "Разрешите доступ к локальной сети, затем повторите запуск.", Toast.LENGTH_LONG).show()
+            requestLocalNetworkPermission()
+            return
+        }
         val compat = lastCompat
         if (compat?.tcp443 != CheckStatus.PASS) {
             Toast.makeText(this, "Сначала выполните успешную проверку TCP/443", Toast.LENGTH_LONG).show()
@@ -247,6 +281,7 @@ class MainActivity : Activity() {
         }
         val dns = dnsInput.text.toString().trim()
         statusView.text = "Состояние: запуск"
+        startButton.isEnabled = false
         executor.execute {
             val wifi = WifiCollector.select(this)
             val lanIp = wifi.primaryAddress
@@ -266,9 +301,10 @@ class MainActivity : Activity() {
     }
 
     private fun stopGateway() {
+        stopButton.isEnabled = false
         GatewayService.stop(this)
         executor.execute {
-            runCatching { GatewayCore.stop() }
+            Thread.sleep(400)
             runOnUiThread { refreshStatus() }
         }
     }
@@ -278,17 +314,6 @@ class MainActivity : Activity() {
             "Wi-Fi IPv4: нет"
         } else {
             "Wi-Fi IPv4: ${wifi.primaryAddress}"
-        }
-        val previous = lastWifiIp
-        if (!previous.isNullOrBlank() && previous != wifi.primaryAddress) {
-            executor.execute {
-                runCatching { GatewayCore.stop() }
-                GatewayService.stop(this)
-                runOnUiThread {
-                    Toast.makeText(this, "Wi-Fi адрес изменился. Запустите шлюз снова.", Toast.LENGTH_LONG).show()
-                    refreshStatus()
-                }
-            }
         }
         lastWifiIp = wifi.primaryAddress
     }
@@ -306,27 +331,30 @@ class MainActivity : Activity() {
             appendLine("Сервер: ${snap.selectedName.ifBlank { "не выбран" }}")
             appendLine("LAN: ${snap.lanIp.ifBlank { lastWifiIp ?: "нет" }}")
             appendLine("SNI: ${if (snap.sniListening) "слушает" else "нет"}")
+            appendLine("VPN: ${if (snap.vpnReady) "подтверждён" else "не подтверждён"}")
+            if (snap.message.isNotBlank()) {
+                appendLine("Сообщение: ${GatewayCore.redact(snap.message)}")
+            }
             append("URL подписки в диагностике не отображается.")
         }
     }
 
-    private fun registerNetworkCallback() {
-        val manager = getSystemService(ConnectivityManager::class.java)
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .build()
-        val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = refreshAll()
-            override fun onLost(network: Network) = refreshAll()
-            override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) = refreshAll()
+    private fun requestRuntimePermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            needed += Manifest.permission.POST_NOTIFICATIONS
         }
-        callback = cb
-        manager.registerNetworkCallback(request, cb)
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            needed += LocalNetworkPermission.permissionName()
+        }
+        if (needed.isNotEmpty()) {
+            requestPermissions(needed.toTypedArray(), REQ_LOCAL_NETWORK)
+        }
     }
 
-    private fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
+    private fun requestLocalNetworkPermission() {
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            requestPermissions(arrayOf(LocalNetworkPermission.permissionName()), REQ_LOCAL_NETWORK)
         }
     }
 
@@ -339,9 +367,13 @@ class MainActivity : Activity() {
 
     private fun appVersion(): String {
         return try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "0.1.0-alpha.1"
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "0.1.0-alpha.2"
         } catch (_: Exception) {
-            "0.1.0-alpha.1"
+            "0.1.0-alpha.2"
         }
+    }
+
+    companion object {
+        private const val REQ_LOCAL_NETWORK = 17
     }
 }

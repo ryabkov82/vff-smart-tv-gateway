@@ -108,6 +108,14 @@ func Stop() error {
 	return e.Stop()
 }
 
+func StopWithReason(reason string) error {
+	e, err := current()
+	if err != nil {
+		return err
+	}
+	return e.StopWithReason(reason)
+}
+
 func Healthy() error {
 	e, err := current()
 	if err != nil {

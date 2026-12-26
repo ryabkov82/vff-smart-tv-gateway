@@ -2,8 +2,8 @@ plugins {
     id("com.android.application")
 }
 
-val appVersionName = "0.1.0-alpha.1"
-val appVersionCode = 1
+val appVersionName = "0.1.0-alpha.2"
+val appVersionCode = 2
 
 android {
     namespace = "com.vpnforfriends.gateway"

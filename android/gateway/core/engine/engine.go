@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	Version       = "0.1.0-alpha.1"
+	Version       = "0.1.0-alpha.2"
 	socksPort     = 18780
 	sniPort       = 443
 	StateStopped  = "stopped"
@@ -39,16 +39,24 @@ const (
 type Engine struct {
 	home string
 
-	mu      sync.Mutex
-	state   string
-	message string
-	lanIP   string
-	prefix  int
-	core    *xcore.Instance
-	sni     *sniproxy.Proxy
-	socks   socks.Dialer
-	ready   atomic.Bool
+	mu         sync.Mutex
+	state      string
+	message    string
+	lanIP      string
+	prefix     int
+	core       *xcore.Instance
+	sni        *sniproxy.Proxy
+	socks      socks.Dialer
+	ready      atomic.Bool
+	startGen   atomic.Uint64
+	vpnReady   atomic.Bool
+	vpnFails   int
+	vpnMessage string
 }
+
+var startHold <-chan struct{}
+
+var errStartCancelled = fmt.Errorf("запуск отменён")
 
 type Snapshot struct {
 	State             string   `json:"state"`
@@ -63,6 +71,9 @@ type Snapshot struct {
 	SNIPort           int      `json:"sni_port"`
 	CoreRunning       bool     `json:"core_running"`
 	SNIListening      bool     `json:"sni_listening"`
+	VPNReady          bool     `json:"vpn_ready"`
+	VPNMessage        string   `json:"vpn_message"`
+	ConfigLocked      bool     `json:"config_locked"`
 	ExternalDNS       string   `json:"external_dns"`
 	Domains           []string `json:"domains"`
 	Version           string   `json:"version"`
@@ -123,6 +134,9 @@ func (e *Engine) snapshotLocked() Snapshot {
 		SNIPort:           sniPort,
 		CoreRunning:       e.core != nil && e.core.IsRunning(),
 		SNIListening:      e.sni != nil && e.ready.Load(),
+		VPNReady:          e.vpnReady.Load(),
+		VPNMessage:        e.vpnMessage,
+		ConfigLocked:      e.configLockedLocked(),
 		ExternalDNS:       cfg.ExternalDNS,
 		Domains:           YouTubeDomains(),
 		Version:           Version,
@@ -148,11 +162,30 @@ func (e *Engine) snapshotLocked() Snapshot {
 	return out
 }
 
+func (e *Engine) configLockedLocked() bool {
+	return e.state == StateRunning || e.state == StateStarting || e.state == StateStopping
+}
+
+func (e *Engine) rejectIfConfigLocked() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.configLockedLocked() {
+		return fmt.Errorf("остановите шлюз перед изменением подписки")
+	}
+	return nil
+}
+
 func (e *Engine) Import(rawURL string) (int, int, error) {
+	if err := e.rejectIfConfigLocked(); err != nil {
+		return 0, 0, err
+	}
 	return e.importURL(rawURL)
 }
 
 func (e *Engine) Refresh() (int, int, error) {
+	if err := e.rejectIfConfigLocked(); err != nil {
+		return 0, 0, err
+	}
 	b, err := secret.ReadFile(secret.URLPath(config.SecretDir(e.home)))
 	if err != nil {
 		return 0, 0, fmt.Errorf("сохранённая подписка не найдена")
@@ -162,9 +195,8 @@ func (e *Engine) Refresh() (int, int, error) {
 
 func (e *Engine) DeleteSubscription() error {
 	e.mu.Lock()
-	running := e.state == StateRunning || e.state == StateStarting || e.state == StateStopping
-	e.mu.Unlock()
-	if running {
+	defer e.mu.Unlock()
+	if e.configLockedLocked() {
 		return fmt.Errorf("остановите шлюз перед удалением подписки")
 	}
 	dir := config.SecretDir(e.home)
@@ -193,6 +225,11 @@ func (e *Engine) importURL(rawURL string) (int, int, error) {
 	if err != nil {
 		return 0, 0, fmt.Errorf("%s", userError(err))
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.configLockedLocked() {
+		return 0, 0, fmt.Errorf("остановите шлюз перед изменением подписки")
+	}
 	if err := secret.WriteFile(secret.CachePath(config.SecretDir(e.home)), res.Body); err != nil {
 		return 0, 0, fmt.Errorf("не удалось сохранить кэш профилей")
 	}
@@ -219,11 +256,10 @@ func (e *Engine) Servers() ([]Server, error) {
 
 func (e *Engine) Select(index int) error {
 	e.mu.Lock()
-	if e.state == StateRunning || e.state == StateStarting || e.state == StateStopping {
-		e.mu.Unlock()
+	defer e.mu.Unlock()
+	if e.configLockedLocked() {
 		return fmt.Errorf("сменить сервер можно только после остановки шлюза")
 	}
-	e.mu.Unlock()
 	profiles, err := e.loadProfiles()
 	if err != nil {
 		return err
@@ -247,33 +283,75 @@ func (e *Engine) Start(lanIP string, prefix int) error {
 	e.mu.Lock()
 	if e.state == StateRunning || e.state == StateStarting {
 		e.mu.Unlock()
-		return fmt.Errorf("шлюз уже запускается или работает")
+		return nil
 	}
+	if e.state == StateStopping {
+		e.mu.Unlock()
+		return fmt.Errorf("шлюз останавливается")
+	}
+	gen := e.startGen.Add(1)
 	e.state = StateStarting
 	e.message = "Запуск VPN-ядра и SNI-прокси..."
 	e.lanIP = strings.TrimSpace(lanIP)
 	if prefix > 0 && prefix <= 32 {
 		e.prefix = prefix
 	}
+	e.vpnReady.Store(false)
+	e.vpnFails = 0
+	e.vpnMessage = "Проверка VPN ещё не выполнялась."
 	e.mu.Unlock()
 
-	if err := e.startLocked(); err != nil {
-		e.Stop()
-		e.mu.Lock()
-		e.state = StateError
-		e.message = userError(err)
-		e.mu.Unlock()
-		return fmt.Errorf("%s", userError(err))
+	if err := e.waitStartHold(gen); err != nil {
+		return e.finishStart(gen, err)
+	}
+	return e.finishStart(gen, e.startLocked(gen))
+}
+
+func (e *Engine) finishStart(gen uint64, err error) error {
+	e.mu.Lock()
+	cancelled := e.startGen.Load() != gen || e.state == StateStopping || e.state == StateStopped
+	e.mu.Unlock()
+	if cancelled || err != nil {
+		e.releaseResources()
 	}
 	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.startGen.Load() != gen || e.state == StateStopping || e.state == StateStopped || cancelled {
+		if e.state != StateError {
+			e.state = StateStopped
+			if e.message == "" || e.message == "Остановка шлюза..." || e.message == "Запуск VPN-ядра и SNI-прокси..." {
+				e.message = "Запуск остановлен."
+			}
+		}
+		if err == nil {
+			return errStartCancelled
+		}
+		return err
+	}
+	if err != nil {
+		e.state = StateError
+		e.message = userError(err)
+		e.vpnReady.Store(false)
+		e.vpnMessage = e.message
+		return fmt.Errorf("%s", e.message)
+	}
 	e.state = StateRunning
 	e.message = "Шлюз работает. Это не подтверждает воспроизведение YouTube."
-	e.mu.Unlock()
+	e.vpnReady.Store(true)
+	e.vpnFails = 0
+	e.vpnMessage = "Контрольное HTTPS-соединение через VPN выполнено."
 	return nil
 }
 
-func (e *Engine) startLocked() error {
-	lan := policy.ParseIPv4(e.lanIP)
+func (e *Engine) startLocked(gen uint64) error {
+	if err := e.ensureStartActive(gen); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	lanIP := e.lanIP
+	prefix := e.prefix
+	e.mu.Unlock()
+	lan := policy.ParseIPv4(lanIP)
 	if lan == nil || (!lan.IsPrivate() && !lan.IsLoopback()) {
 		return fmt.Errorf("нужен физический Wi-Fi IPv4 шлюза")
 	}
@@ -306,28 +384,41 @@ func (e *Engine) startLocked() error {
 	if err := portFree(socksAddr); err != nil {
 		return err
 	}
+	if err := e.ensureStartActive(gen); err != nil {
+		return err
+	}
 	inst, err := xcore.StartInstance("json", raw)
 	if err != nil {
 		return fmt.Errorf("vpn core start failed: %w", err)
 	}
-	if err := waitReady(socksAddr, 8*time.Second); err != nil {
+	e.mu.Lock()
+	if e.startGen.Load() != gen {
+		e.mu.Unlock()
 		_ = inst.Close()
+		return errStartCancelled
+	}
+	e.core = inst
+	e.mu.Unlock()
+	if err := waitReady(socksAddr, 8*time.Second); err != nil {
+		return err
+	}
+	if err := e.ensureStartActive(gen); err != nil {
 		return err
 	}
 	dialer := socks.Dialer{Proxy: socksAddr, User: user, Pass: pass}
 	if err := probeHTTPS(dialer); err != nil {
-		_ = inst.Close()
 		return fmt.Errorf("vpn probe failed: %w", err)
 	}
+	if err := e.ensureStartActive(gen); err != nil {
+		return err
+	}
 
-	_, network, err := net.ParseCIDR(fmt.Sprintf("%s/%d", lan.String(), e.prefix))
+	_, network, err := net.ParseCIDR(fmt.Sprintf("%s/%d", lan.String(), prefix))
 	if err != nil {
-		_ = inst.Close()
 		return fmt.Errorf("invalid wifi prefix")
 	}
 	sniAddr := net.JoinHostPort(lan.String(), fmt.Sprintf("%d", sniPort))
 	if err := portFree(sniAddr); err != nil {
-		_ = inst.Close()
 		return err
 	}
 	proxy := &sniproxy.Proxy{
@@ -342,12 +433,14 @@ func (e *Engine) startLocked() error {
 	e.ready.Store(true)
 	if err := proxy.Start(); err != nil {
 		e.ready.Store(false)
-		_ = inst.Close()
 		return fmt.Errorf("sni start failed: %w", err)
 	}
-
 	e.mu.Lock()
-	e.core = inst
+	if e.startGen.Load() != gen {
+		e.mu.Unlock()
+		proxy.Stop()
+		return errStartCancelled
+	}
 	e.sni = proxy
 	e.socks = dialer
 	e.mu.Unlock()
@@ -355,20 +448,65 @@ func (e *Engine) startLocked() error {
 }
 
 func (e *Engine) Stop() error {
+	return e.stopWithStatus(StateStopped, "Шлюз остановлен. Верните штатный DNS телевизора.", false)
+}
+
+func (e *Engine) StopWithReason(reason string) error {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		reason = "Шлюз остановлен из-за изменения сети."
+	}
+	return e.stopWithStatus(StateError, sanitize(reason), true)
+}
+
+func (e *Engine) stopWithStatus(finalState, message string, keepError bool) error {
+	e.startGen.Add(1)
 	e.mu.Lock()
-	if e.state == StateStopped && e.core == nil && e.sni == nil {
-		e.message = "Шлюз остановлен. Верните штатный DNS телевизора."
+	if e.core == nil && e.sni == nil && (e.state == StateStopped || e.state == StateError) {
+		if e.state == StateError {
+			// Resource cleanup must not replace the original start/network diagnostic.
+			e.mu.Unlock()
+			e.ready.Store(false)
+			e.vpnReady.Store(false)
+			return nil
+		}
+		if !keepError {
+			e.message = message
+		}
 		e.mu.Unlock()
+		e.ready.Store(false)
+		e.vpnReady.Store(false)
 		return nil
 	}
 	e.state = StateStopping
 	e.message = "Остановка шлюза..."
+	e.mu.Unlock()
+
+	e.releaseResources()
+	e.mu.Lock()
+	e.state = finalState
+	e.message = message
+	e.vpnReady.Store(false)
+	if !keepError {
+		e.vpnMessage = ""
+		e.vpnFails = 0
+	}
+	e.mu.Unlock()
+	return nil
+}
+
+func (e *Engine) releaseResources() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.releaseResourcesLocked()
+}
+
+func (e *Engine) releaseResourcesLocked() {
 	sni := e.sni
 	core := e.core
 	e.sni = nil
 	e.core = nil
-	e.mu.Unlock()
-
+	e.socks = socks.Dialer{}
 	e.ready.Store(false)
 	if sni != nil {
 		sni.Stop()
@@ -377,11 +515,36 @@ func (e *Engine) Stop() error {
 		_ = core.Close()
 	}
 	_ = os.RemoveAll(config.RuntimeDir(e.home))
+}
+
+func (e *Engine) ensureStartActive(gen uint64) error {
+	if e.startGen.Load() != gen {
+		return errStartCancelled
+	}
 	e.mu.Lock()
-	e.state = StateStopped
-	e.message = "Шлюз остановлен. Верните штатный DNS телевизора."
+	state := e.state
 	e.mu.Unlock()
+	if state == StateStopping || state == StateStopped {
+		return errStartCancelled
+	}
 	return nil
+}
+
+func (e *Engine) waitStartHold(gen uint64) error {
+	hold := startHold
+	if hold == nil {
+		return nil
+	}
+	for {
+		if err := e.ensureStartActive(gen); err != nil {
+			return err
+		}
+		select {
+		case <-hold:
+			return nil
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
 }
 
 func (e *Engine) Healthy() error {
@@ -410,11 +573,31 @@ func (e *Engine) ProbeHTTPS() error {
 	e.mu.Lock()
 	dialer := e.socks
 	ready := e.ready.Load()
+	running := e.state == StateRunning
 	e.mu.Unlock()
-	if !ready {
+	if !ready || !running {
 		return fmt.Errorf("vpn core is not ready")
 	}
-	return probeHTTPS(dialer)
+	err := probeHTTPS(dialer)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.state != StateRunning {
+		return err
+	}
+	if err != nil {
+		e.vpnFails++
+		if e.vpnFails >= 3 {
+			e.vpnReady.Store(false)
+			e.vpnMessage = "Удалённое VPN-соединение временно недоступно."
+		} else {
+			e.vpnMessage = "Кратковременная ошибка проверки VPN. Повтор будет выполнен позже."
+		}
+		return err
+	}
+	e.vpnFails = 0
+	e.vpnReady.Store(true)
+	e.vpnMessage = "Контрольное HTTPS-соединение через VPN выполнено."
+	return nil
 }
 
 func (e *Engine) loadProfiles() ([]subscription.Profile, error) {
@@ -587,6 +770,12 @@ func userError(err error) string {
 		return "VPN-ядро не запустилось."
 	case strings.Contains(low, "vpn probe failed"):
 		return "VPN-ядро запустилось, но контрольное HTTPS-соединение не удалось."
+	case strings.Contains(low, "нужен физический wi-fi"):
+		return "Нужен физический Wi-Fi IPv4 шлюза."
+	case strings.Contains(low, "запуск отменён"):
+		return "Запуск шлюза отменён."
+	case strings.Contains(low, "сначала импортируйте подписку"):
+		return "Сначала импортируйте подписку."
 	default:
 		return sanitize(msg)
 	}

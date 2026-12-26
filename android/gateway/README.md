@@ -12,6 +12,7 @@
 
 - Физическое устройство с ABI `arm64-v8a`, на котором обычное приложение может открыть TCP/443.
 - Совместимость проверяет само приложение. Номер версии Android сам по себе недостаточен.
+- На Android 17 нужно разрешение на доступ к локальной сети. Отказ в этом разрешении не означает несовместимость TCP/443.
 - Смартфон и Smart TV в одной домашней сети.
 - Действующая HTTPS-подписка VFF.
 - Для первой проверки — временный экспериментальный DNS. Постоянный Cloud DNS в этом этапе не используется.
@@ -22,10 +23,10 @@ Root, разблокировка загрузчика, Termux, Happ, ADB и из
 
 ## Установка
 
-1. Скачайте [`vff-smart-tv-gateway-android-v0.1.0-alpha.1-arm64.apk`](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/download/android-gateway-v0.1.0-alpha.1/vff-smart-tv-gateway-android-v0.1.0-alpha.1-arm64.apk) и [`SHA256SUMS`](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/download/android-gateway-v0.1.0-alpha.1/SHA256SUMS) со [страницы pre-release](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/android-gateway-v0.1.0-alpha.1).
-2. Сверьте SHA-256: `513aa6c6bbca4a753209a40e7539f5d402f8d9c9c51959057d5745b9bb1e92a0`.
+1. Скачайте [`vff-smart-tv-gateway-android-v0.1.0-alpha.2-arm64.apk`](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/download/android-gateway-v0.1.0-alpha.2/vff-smart-tv-gateway-android-v0.1.0-alpha.2-arm64.apk) и [`SHA256SUMS`](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/download/android-gateway-v0.1.0-alpha.2/SHA256SUMS) со [страницы pre-release](https://github.com/vpnforfriends/vff-smart-tv-gateway/releases/tag/android-gateway-v0.1.0-alpha.2).
+2. Сверьте SHA-256 с файлом `SHA256SUMS` релиза.
 3. Разрешите установку из этого источника, если Android запросит подтверждение.
-4. Установите APK.
+4. Установите APK. Обновление поверх `0.1.0-alpha.1` поддерживается.
 
 Приложение ставится отдельно от Compatibility Test.
 
@@ -33,12 +34,15 @@ Root, разблокировка загрузчика, Termux, Happ, ADB и из
 
 1. Подключите смартфон к Wi-Fi.
 2. Откройте **VFF Smart TV Gateway**.
-3. Дождитесь проверки совместимости. Если TCP/443 запрещён системой, устройство несовместимо. Если порт занят, освободите его и повторите проверку.
-4. Вставьте HTTPS URL подписки и нажмите **Импорт**.
-5. Выберите VPN-сервер.
-6. Нажмите **Запустить**. Дождитесь состояния «работает».
-7. На Smart TV укажите экспериментальный внешний DNS.
-8. Откройте YouTube.
+3. На Android 17 разрешите доступ к локальной сети, если приложение запросит его.
+4. Дождитесь проверки совместимости. Если TCP/443 запрещён системой, устройство несовместимо. Если порт занят, освободите его и повторите проверку. Отказ в разрешении локальной сети не считается несовместимостью TCP/443.
+5. Вставьте HTTPS URL подписки и нажмите **Импорт**.
+6. Выберите VPN-сервер.
+7. Нажмите **Запустить**. Дождитесь состояния «работает».
+8. На Smart TV укажите экспериментальный внешний DNS.
+9. Откройте YouTube.
+
+Импорт, обновление и удаление подписки, а также смена сервера доступны только после остановки шлюза. При отключении Wi-Fi или смене адреса шлюз останавливается и не запускается сам: обновите экспериментальный DNS и запустите снова.
 
 Успешный запуск VPN-ядра не означает, что YouTube уже воспроизводится.
 
@@ -90,12 +94,16 @@ Keystore и пароли в Git не входят. Release workflow переис
 
 ## Результаты инженерных проверок 26.12.2026
 
-- Unit-тесты Go-ядра, Compatibility Test и Android Gateway.
-- Эмулятор Android 17: установка, совместимость, импорт, VLESS xHTTP, Hysteria2, TCP/443, контрольный HTTPS через SNI-прокси, остановка, повторный запуск, Foreground Service.
-- Эмулятор Android 15: понятное сообщение о несовместимости TCP/443, без аварийного завершения.
-- Физическая приёмка YouTube на Smart TV через Android не выполнялась.
+Alpha `0.1.0-alpha.2` устраняет замечания код-ревью `0.1.0-alpha.1`: разрешение локальной сети на Android 17, сериализация запуска и остановки, сохранение причины ошибки, запрет смены подписки во время работы, отслеживание Wi-Fi в Foreground Service и сборка TLS ClientHello из нескольких TLS-записей.
 
-ADB и локальные проверки эмулятора не подтверждают доступность шлюза из физической домашней сети.
+- `go test ./...`, тесты Android Go-ядра, unit-тесты Android Gateway и Compatibility Test.
+- Целевые Go-тесты с race detector: `internal/tlshello`, `internal/sniproxy`, `internal/policy`, `android/gateway/core/engine`.
+- Эмулятор Android 17: запрос, отказ и предоставление `ACCESS_LOCAL_NETWORK`; отказ не классифицируется как несовместимость TCP/443; импорт; VLESS xHTTP и Hysteria2; контрольный HTTPS `www.youtube.com` через SNI на `10.0.2.16:443` TLS 1.3 / HTTP 200; отказ постороннего SNI; повторный запуск и остановка; остановка во время запуска; закрытие Activity во время запуска; остановка из уведомления; сохранение сообщения об отключении Wi-Fi; отсутствие автозапуска после возврата Wi-Fi; пробы при свёрнутой Activity и выключенном экране эмулятора; освобождение TCP/443 и SOCKS `127.0.0.1:18780`.
+- Эмулятор Android 15: прежняя логика Compatibility Test, TCP/443 `EACCES`, без запроса `ACCESS_LOCAL_NETWORK`.
+- Физическая приёмка YouTube на Smart TV через Android не выполнялась.
+- 30-минутная проверка с выключенным экраном на физическом устройстве не выполнялась.
+
+ADB, localhost эмулятора и соединение с `10.0.2.16` внутри эмулятора не подтверждают доступность шлюза из физической домашней сети. Проверка через ADB forwarding не выполнялась и не используется как доказательство LAN.
 
 ## Ограничения
 

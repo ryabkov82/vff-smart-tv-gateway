@@ -33,6 +33,9 @@ object GatewayCore {
             sniPort = obj.optInt("sni_port", 443),
             coreRunning = obj.optBoolean("core_running"),
             sniListening = obj.optBoolean("sni_listening"),
+            vpnReady = obj.optBoolean("vpn_ready"),
+            vpnMessage = obj.optString("vpn_message"),
+            configLocked = obj.optBoolean("config_locked"),
             externalDns = obj.optString("external_dns"),
             version = obj.optString("version", Mobile.version()),
         )
@@ -82,8 +85,16 @@ object GatewayCore {
         Mobile.stop()
     }
 
+    fun stopWithReason(reason: String) {
+        Mobile.stopWithReason(reason)
+    }
+
     fun healthy() {
         Mobile.healthy()
+    }
+
+    fun probeHttps() {
+        Mobile.probeHTTPS()
     }
 
     fun redact(value: String): String = Mobile.redact(value)

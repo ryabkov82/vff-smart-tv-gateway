@@ -46,6 +46,7 @@ class MainActivity : Activity() {
         lanStopButton = findViewById(R.id.lanStopButton)
 
         versionView.text = getString(R.string.version_label, appVersion())
+        requestLocalNetworkPermission()
         refreshDeviceInfo()
 
         checkButton.setOnClickListener { runDiagnostics() }
@@ -66,8 +67,22 @@ class MainActivity : Activity() {
         deviceInfoView.text = ReportFormatter.formatDeviceInfo(info, includeLocalIp = true)
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCAL_NETWORK && LocalNetworkPermission.granted(this)) {
+            runDiagnostics()
+        } else if (requestCode == REQ_LOCAL_NETWORK) {
+            showLanPermissionNeeded()
+        }
+    }
+
     private fun runDiagnostics() {
         if (busy) return
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            requestLocalNetworkPermission()
+            showLanPermissionNeeded()
+            return
+        }
         stopLanTest("проверка перезапущена")
         busy = true
         setBusyUi(true)
@@ -112,6 +127,11 @@ class MainActivity : Activity() {
     }
 
     private fun startLanTest() {
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            requestLocalNetworkPermission()
+            Toast.makeText(this, "Для LAN-проверки нужно разрешение на локальную сеть.", Toast.LENGTH_LONG).show()
+            return
+        }
         val session = lastSession
         val wifiIp = session?.device?.wifiIpv4?.firstOrNull()
         if (session?.tcp?.firstOrNull { it.port == 443 }?.status != CheckStatus.PASS) {
@@ -199,11 +219,28 @@ class MainActivity : Activity() {
         lanButton.isEnabled = !running && lastSession?.tcp?.firstOrNull { it.port == 443 }?.status == CheckStatus.PASS
     }
 
+    private fun requestLocalNetworkPermission() {
+        if (LocalNetworkPermission.required() && !LocalNetworkPermission.granted(this)) {
+            requestPermissions(arrayOf(LocalNetworkPermission.permissionName()), REQ_LOCAL_NETWORK)
+        }
+    }
+
+    private fun showLanPermissionNeeded() {
+        overallView.text = "Требуется дополнительная проверка"
+        overallView.setTextColor(getColor(R.color.warn))
+        resultsView.text = "На Android 17 нужно разрешение ACCESS_LOCAL_NETWORK. Отказ в этом разрешении не означает несовместимость TCP/443."
+        lanButton.isEnabled = false
+    }
+
     private fun appVersion(): String {
         return try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "0.1.0"
         } catch (_: Exception) {
             "0.1.0"
         }
+    }
+
+    companion object {
+        private const val REQ_LOCAL_NETWORK = 17
     }
 }

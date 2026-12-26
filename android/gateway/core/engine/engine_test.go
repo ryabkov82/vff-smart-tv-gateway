@@ -114,6 +114,30 @@ func TestRedactHidesSubscriptionURL(t *testing.T) {
 	}
 }
 
+func TestUserErrorClassification(t *testing.T) {
+	cases := map[string]string{
+		"port busy: 10.0.0.2:443": "Порт уже занят",
+		"permission denied":       "запретила открыть TCP/443",
+		"нужен физический Wi-Fi IPv4 шлюза": "Wi-Fi",
+		"vpn core start failed: boom":       "VPN-ядро не запустилось",
+		"vpn probe failed: timeout":         "контрольное HTTPS-соединение не удалось",
+		"sni start failed: listen tcp":      "SNI-прокси",
+	}
+	for in, want := range cases {
+		got := userError(fmtError(in))
+		if !strings.Contains(got, want) {
+			t.Fatalf("%q -> %q, want substring %q", in, got, want)
+		}
+		if strings.Contains(got, "https://") {
+			t.Fatalf("secret leaked in %q", got)
+		}
+	}
+}
+
+type fmtError string
+
+func (e fmtError) Error() string { return string(e) }
+
 func TestStartRequiresLanAndProfile(t *testing.T) {
 	home := t.TempDir()
 	e := New(home)
@@ -123,8 +147,12 @@ func TestStartRequiresLanAndProfile(t *testing.T) {
 	if err := e.Start("192.168.0.10", 24); err == nil {
 		t.Fatal("start without subscription must fail")
 	}
-	if e.Snapshot().State != StateError {
-		t.Fatalf("state=%s", e.Snapshot().State)
+	snap := e.Snapshot()
+	if snap.State != StateError {
+		t.Fatalf("state=%s", snap.State)
+	}
+	if snap.Message == "" {
+		t.Fatal("failed start must keep a diagnostic message")
 	}
 	if err := e.Stop(); err != nil {
 		t.Fatal(err)

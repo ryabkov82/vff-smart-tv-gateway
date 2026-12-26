@@ -47,6 +47,9 @@ data class GatewaySnapshot(
     val sniPort: Int,
     val coreRunning: Boolean,
     val sniListening: Boolean,
+    val vpnReady: Boolean,
+    val vpnMessage: String,
+    val configLocked: Boolean,
     val externalDns: String,
     val version: String,
 )

@@ -35,38 +35,45 @@ func ReadClientHello(r io.Reader) ([]byte, string, error) {
 }
 
 func parseSNI(buf []byte) (string, bool, error) {
-	if len(buf) < 5 {
-		return "", false, nil
+	var handshake []byte
+	off := 0
+	for {
+		if len(buf) < off+5 {
+			return "", false, nil
+		}
+		if buf[off] != 0x16 {
+			return "", true, fmt.Errorf("not a tls handshake record")
+		}
+		recLen := int(binary.BigEndian.Uint16(buf[off+3 : off+5]))
+		if recLen <= 0 || recLen > MaxHello {
+			return "", true, fmt.Errorf("invalid tls record length")
+		}
+		if len(buf) < off+5+recLen {
+			// The current TLS record is fragmented across TCP reads.
+			return "", false, nil
+		}
+		handshake = append(handshake, buf[off+5:off+5+recLen]...)
+		if len(handshake) > MaxHello {
+			return "", true, fmt.Errorf("client hello too large")
+		}
+		off += 5 + recLen
+		if len(handshake) < 4 {
+			continue
+		}
+		if handshake[0] != 0x01 {
+			return "", true, fmt.Errorf("not a client hello")
+		}
+		hsLen := int(handshake[1])<<16 | int(handshake[2])<<8 | int(handshake[3])
+		if hsLen < 34 || hsLen > MaxHello {
+			return "", true, fmt.Errorf("invalid client hello length")
+		}
+		if len(handshake) < 4+hsLen {
+			// ClientHello payload continues in the next TLS record.
+			continue
+		}
+		sni, err := sniFromHello(handshake[4 : 4+hsLen])
+		return sni, true, err
 	}
-	if buf[0] != 0x16 {
-		return "", true, fmt.Errorf("not a tls handshake record")
-	}
-	recLen := int(binary.BigEndian.Uint16(buf[3:5]))
-	if recLen <= 0 || recLen > MaxHello {
-		return "", true, fmt.Errorf("invalid tls record length")
-	}
-	if len(buf) < 5+recLen {
-		// record may be fragmented across TCP reads; also support handshake
-		// split across records by waiting for the first record first.
-		return "", false, nil
-	}
-	hs := buf[5 : 5+recLen]
-	if len(hs) < 4 {
-		return "", true, fmt.Errorf("short handshake")
-	}
-	if hs[0] != 0x01 {
-		return "", true, fmt.Errorf("not a client hello")
-	}
-	hsLen := int(hs[1])<<16 | int(hs[2])<<8 | int(hs[3])
-	if hsLen < 34 || hsLen > MaxHello {
-		return "", true, fmt.Errorf("invalid client hello length")
-	}
-	if len(hs) < 4+hsLen {
-		return "", false, nil
-	}
-	body := hs[4 : 4+hsLen]
-	sni, err := sniFromHello(body)
-	return sni, true, err
 }
 
 func sniFromHello(body []byte) (string, error) {
